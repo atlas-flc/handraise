@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>✋ Hand Raise</title>
+<style>
+  :root { --bg: #0f1117; --card: #1a1d27; --accent: #ff4444; --green: #22c55e; --yellow: #eab308; --text: #e4e4e7; --muted: #71717a; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 2rem; }
+
+  /* ENTER NAME */
+  #joinView { text-align: center; }
+  #joinView h1 { font-size: 2.2rem; margin-bottom: .3rem; }
+  #joinView p { color: var(--muted); margin-bottom: 1.5rem; }
+  #joinView input { background: var(--card); border: 1px solid #333; color: var(--text); padding: 1rem 1.5rem; border-radius: 12px; font-size: 1.1rem; width: 100%; max-width: 300px; text-align: center; display: block; margin: 0 auto .75rem; }
+  #joinView input:focus { outline: none; border-color: var(--yellow); }
+  .btn { padding: 1rem 2rem; border-radius: 12px; border: none; font-size: 1rem; font-weight: 600; cursor: pointer; width: 100%; max-width: 300px; }
+  .btn-go { background: var(--yellow); color: #000; }
+  .btn-go:hover { background: #d4a00a; }
+
+  /* RAISED CONFIRMATION */
+  #raisedView { display: none; text-align: center; }
+  #raisedView .emoji { font-size: 5rem; animation: wave .8s ease-in-out infinite alternate; }
+  @keyframes wave { from { transform: rotate(-10deg); } to { transform: rotate(15deg); } }
+  #raisedView .msg { font-size: 1.3rem; margin-top: 1rem; }
+  #raisedView .sub { color: var(--muted); margin-top: .5rem; font-size: .9rem; }
+  .btn-lower { background: var(--card); border: 1px solid #333; color: var(--muted); margin-top: 2rem; font-size: .85rem; padding: .7rem 1.5rem; cursor: pointer; border-radius: 10px; }
+
+  /* HOST */
+  #hostView { display: none; width: 100%; max-width: 600px; }
+  #hostView h1 { font-size: 1.4rem; margin-bottom: 1rem; }
+  .count { color: var(--yellow); font-size: 2.5rem; font-weight: 700; text-align: center; margin-bottom: 1rem; }
+  .hand-list { list-style: none; display: flex; flex-direction: column; gap: .4rem; }
+  .hand-item { display: flex; align-items: center; justify-content: space-between; background: var(--card); padding: .8rem 1.2rem; border-radius: 10px; border-left: 4px solid var(--yellow); animation: fadeIn .3s; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
+  .hand-item .pos { color: var(--yellow); font-weight: 700; font-size: 1.2rem; min-width: 2rem; }
+  .hand-item .name { flex: 1; font-size: 1.05rem; margin-left: .5rem; }
+  .hand-item .time { color: var(--muted); font-size: .75rem; margin-right: .5rem; }
+  .btn-done { background: var(--green); color: #000; border: none; padding: .4rem .7rem; border-radius: 6px; font-weight: 600; cursor: pointer; font-size: .75rem; }
+  .empty { color: var(--muted); text-align: center; padding: 3rem; font-size: 1rem; }
+  .clear-all { background: none; border: 1px solid #333; color: var(--muted); padding: .5rem 1rem; border-radius: 8px; cursor: pointer; font-size: .8rem; margin-top: .75rem; }
+  .host-link { color: var(--muted); font-size: .75rem; margin-top: 1.5rem; text-decoration: underline; cursor: pointer; }
+</style>
+</head>
+<body>
+
+<!-- PARTICIPANT: ENTER NAME -->
+<div id="joinView">
+  <h1>✋ Raise Hand</h1>
+  <p>Enter your name to get in the question queue</p>
+  <input type="text" id="nameInput" placeholder="Your name" autocomplete="off" autofocus>
+  <button class="btn btn-go" onclick="raise()">Raise My Hand</button>
+  <div class="host-link" onclick="hostLogin()">Host view</div>
+</div>
+
+<!-- PARTICIPANT: HAND IS UP -->
+<div id="raisedView">
+  <div class="emoji">✋</div>
+  <div class="msg">You're in the queue, <span id="showName"></span>!</div>
+  <div class="sub" id="showPos"></div>
+  <button class="btn-lower" onclick="lower()">Lower my hand</button>
+</div>
+
+<!-- HOST VIEW -->
+<div id="hostView">
+  <h1>🎙️ Question Queue</h1>
+  <div class="count" id="hCount">0 hands raised</div>
+  <ul class="hand-list" id="hList"><li class="empty">Waiting for hands...</li></ul>
+  <button class="clear-all" id="clearBtn" onclick="clearAll()" style="display:none">Clear all</button>
+</div>
+
+<script>
+const ROOM = new URLSearchParams(location.search).get('room') || 'live';
+const KEY = `hr_${ROOM}`;
+let myId = '', myName = '', isHost = false;
+
+function id() { return Date.now().toString(36) + Math.random().toString(36).substr(2,5); }
+function gs() { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; } }
+function ss(s) { localStorage.setItem(KEY, JSON.stringify(s)); }
+
+function raise() {
+  myName = document.getElementById('nameInput').value.trim();
+  if (!myName) return document.getElementById('nameInput').focus();
+  myId = id();
+  
+  const s = gs();
+  s.push({ id: myId, name: myName, time: Date.now() });
+  ss(s);
+  
+  document.getElementById('joinView').style.display = 'none';
+  document.getElementById('raisedView').style.display = 'block';
+  document.getElementById('showName').textContent = myName;
+  updatePos();
+  setInterval(updatePos, 1000);
+}
+
+function updatePos() {
+  const s = gs();
+  const pos = s.findIndex(x => x.id === myId);
+  if (pos >= 0) {
+    document.getElementById('showPos').textContent = `#${pos + 1} of ${s.length} in queue`;
+  } else {
+    // Host cleared us
+    document.getElementById('raisedView').querySelector('.emoji').textContent = '✅';
+    document.getElementById('raisedView').querySelector('.msg').textContent = 'Your turn passed!';
+    document.getElementById('showPos').textContent = 'Raise again if needed';
+    document.querySelector('.btn-lower').textContent = 'Raise hand again';
+    document.querySelector('.btn-lower').onclick = () => location.reload();
+  }
+}
+
+function lower() {
+  const s = gs().filter(x => x.id !== myId);
+  ss(s);
+  location.reload();
+}
+
+function hostLogin() {
+  isHost = true;
+  document.getElementById('joinView').style.display = 'none';
+  document.getElementById('hostView').style.display = 'block';
+  renderHost();
+  setInterval(renderHost, 500);
+}
+
+function done(rid) {
+  ss(gs().filter(x => x.id !== rid));
+}
+
+function clearAll() {
+  if (confirm('Clear all hands?')) ss([]);
+}
+
+function renderHost() {
+  const s = gs();
+  document.getElementById('hCount').textContent = `${s.length} hand${s.length !== 1 ? 's' : ''} raised`;
+  const list = document.getElementById('hList');
+  const btn = document.getElementById('clearBtn');
+  
+  if (!s.length) {
+    list.innerHTML = '<li class="empty">Waiting for hands... 👀</li>';
+    btn.style.display = 'none';
+  } else {
+    list.innerHTML = s.map((x, i) => {
+      const ago = Math.floor((Date.now() - x.time) / 1000);
+      const t = ago < 60 ? `${ago}s` : `${Math.floor(ago/60)}m`;
+      return `<li class="hand-item"><span class="pos">${i+1}</span><span class="name">${esc(x.name)}</span><span class="time">${t} ago</span><button class="btn-done" onclick="done('${x.id}')">✅ Done</button></li>`;
+    }).join('');
+    btn.style.display = 'block';
+  }
+}
+
+function esc(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+document.getElementById('nameInput').addEventListener('keypress', e => { if (e.key === 'Enter') raise(); });
+</script>
+</body>
+</html>
